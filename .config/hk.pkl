@@ -1,0 +1,136 @@
+amends "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Builtins.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Config.pkl"
+
+// Formatters, linters and git hooks. `task fmt` runs `hk fix --all`, `task check` runs
+// `hk check --all`, and the git hooks run the same steps on the staged files. The tools' config files
+// are in .config/, so every step that has one passes its path.
+
+exclude = List(
+    ".tmp/**",
+    "bin/**",
+    "backend/internal/web/dist/**",
+    "**/node_modules/**",
+    "frontend/src/api/schema.d.ts",
+    "backend/internal/api/api.gen.go",
+    "cli/internal/api/api.gen.go",
+    "result",
+    "**/*.lock"
+)
+
+// Formatters. They rewrite files in `fix` mode and only report in `check` mode.
+local formatters = new Mapping<String, Config.Step> {
+    ["alejandra"] = new Config.Step {
+        glob = "**/*.nix"
+        check = "alejandra --check --experimental-config .config/alejandra.toml {{ files }}"
+        fix = "alejandra --experimental-config .config/alejandra.toml {{ files }}"
+    }
+    // golangci-lint fmt runs gofumpt and goimports, as set in .config/golangci.yml. It works on the module.
+    ["golangci_fmt_backend"] = new Config.Step {
+        glob = "backend/**/*.go"
+        dir = "backend"
+        check = "golangci-lint fmt --config ../.config/golangci.yml --diff"
+        fix = "golangci-lint fmt --config ../.config/golangci.yml"
+    }
+    ["golangci_fmt_cli"] = new Config.Step {
+        glob = "cli/**/*.go"
+        dir = "cli"
+        check = "golangci-lint fmt --config ../.config/golangci.yml --diff"
+        fix = "golangci-lint fmt --config ../.config/golangci.yml"
+    }
+    // Biome formats the frontend's TypeScript, CSS, JSON and Svelte files.
+    ["biome"] = new Config.Step {
+        glob = List("frontend/**/*.ts", "frontend/**/*.css", "frontend/**/*.json", "frontend/**/*.svelte")
+        check = "biome check --config-path=.config --no-errors-on-unmatched {{ files }}"
+        fix = "biome check --config-path=.config --write --no-errors-on-unmatched {{ files }}"
+    }
+    ["taplo_fmt"] = new Config.Step {
+        glob = "**/*.toml"
+        env { ["RUST_LOG"] = "warn" }
+        check = "taplo format --check {{ files }}"
+        fix = "taplo format {{ files }}"
+    }
+    // Markdown: rumdl fixes structure (code block languages, list indent) and lints, then dprint
+    // sets the layout.
+    ["rumdl"] = new Config.Step {
+        glob = "**/*.md"
+        check = "rumdl check --config .config/rumdl.toml {{ files }}"
+        fix = "rumdl check --config .config/rumdl.toml --fix {{ files }}"
+    }
+    ["dprint"] = new Config.Step {
+        glob = "**/*.md"
+        depends = "rumdl"
+        check = "dprint check --config .config/dprint.json --allow-no-files --list-different {{ files }}"
+        fix = "dprint fmt --config .config/dprint.json --allow-no-files {{ files }}"
+    }
+    ["yamlfmt"] = Builtins.yamlfmt
+}
+
+// Linters. Check only: a hook must not rewrite code a linter would change on its own.
+local linters = new Mapping<String, Config.Step> {
+    ["statix"] = new Config.Step {
+        glob = "**/*.nix"
+        // statix checks a tree, not a file list, and .config/statix.toml holds the ignores.
+        check = "statix check --config .config/statix.toml ."
+    }
+    ["deadnix"] = (Builtins.deadnix) { fix = null }
+    // golangci-lint checks a whole module, not a file list, so each Go module has its own step.
+    ["golangci_lint_backend"] = new Config.Step {
+        glob = "backend/**/*.go"
+        dir = "backend"
+        check = "golangci-lint run --config ../.config/golangci.yml"
+    }
+    ["golangci_lint_cli"] = new Config.Step {
+        glob = "cli/**/*.go"
+        dir = "cli"
+        check = "golangci-lint run --config ../.config/golangci.yml"
+    }
+    // svelte-check type-checks the whole frontend, Svelte files included, not a file list.
+    ["svelte_check"] = new Config.Step {
+        glob = List("frontend/**/*.ts", "frontend/**/*.svelte")
+        check = "bun run --cwd frontend check"
+    }
+    ["taplo_lint"] = new Config.Step {
+        glob = "**/*.toml"
+        env { ["RUST_LOG"] = "warn" }
+        check = "taplo lint {{ files }}"
+    }
+    ["actionlint"] = Builtins.actionlint
+    ["zizmor"] = (Builtins.zizmor) {
+        // Offline: the online audits need a token and the network.
+        check = "zizmor --offline --no-progress {{ files }}"
+        check_diff = null
+        check_after_diff = false
+        fix = null
+    }
+    ["typos"] = (Builtins.typos) { check_diff = null; check = "typos --config .config/typos.toml --force-exclude {{ files }}"; fix = null }
+}
+
+hooks {
+    // `hk fix --all` (task fmt): formatters only.
+    ["fix"] {
+        fix = true
+        steps = formatters
+    }
+    // `hk check --all` (task check): the fmt check and every linter.
+    ["check"] {
+        steps = (formatters) { ...linters }
+    }
+    ["pre-commit"] {
+        fix = true
+        stash = "git"
+        steps = (formatters) { ...linters }
+    }
+    ["commit-msg"] {
+        steps { ["cocogitto"] = Builtins.cocogitto_commit_msg }
+    }
+    // Tests and scans run only when pushing main. The branch is read from HEAD, so a push of another
+    // branch to main from a checkout of a third branch skips them; CI runs them regardless.
+    ["pre-push"] {
+        steps {
+            ["test_and_scan"] = new Config.Step {
+                check = "sh -c 'test \"$(git branch --show-current)\" != main || { task test && task scan; }'"
+            }
+        }
+    }
+}

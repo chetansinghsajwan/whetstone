@@ -1,0 +1,91 @@
+# Repeatable tasks. Hooks and CI call these, never the raw tools. Run inside the dev shell
+# (`nix develop`). The tools' config files are in .config/, and the tasks and .config/hk.pkl point
+# each tool at its file, so run a tool through a task and not by hand.
+version: "3"
+tasks:
+  default:
+    desc: List the available tasks.
+    silent: true
+    cmds:
+      - task --list
+  install:
+    desc: Download the Go modules of the server and the CLI, and the frontend packages. CI calls it.
+    cmds:
+      - cd backend && go mod download
+      - cd cli && go mod download
+      - bun install --cwd frontend --frozen-lockfile
+  setup:
+    desc: Install the dependencies and the git hooks.
+    cmds:
+      - task: install
+      - hk install
+  generate:
+    desc: Generate the server's and the CLI's Go code and the page's TypeScript types from api/openapi.yaml.
+    cmds:
+      - oapi-codegen -config .config/oapi-codegen-server.yaml api/openapi.yaml
+      - oapi-codegen -config .config/oapi-codegen-client.yaml api/openapi.yaml
+      - bun run --cwd frontend generate
+  check-generated:
+    desc: Check that the generated code matches api/openapi.yaml. CI calls it.
+    cmds:
+      - task: generate
+      - git diff --exit-code -- backend/internal/api/api.gen.go cli/internal/api/api.gen.go frontend/src/api/schema.d.ts
+  build-frontend:
+    desc: Build the page into backend/internal/web/dist, which the binary embeds.
+    cmds:
+      - bun run --cwd frontend build
+  build:
+    desc: Build the page, then the whetstone CLI and the whetstone-server binary into bin/.
+    deps: [build-frontend]
+    cmds:
+      - cd cli && go build -o ../bin/whetstone ./cmd/whetstone
+      - cd backend && go build -o ../bin/whetstone-server ./cmd/whetstone-server
+  start-database:
+    desc: Start the local Postgres for the results, creating it on the first run.
+    cmds:
+      - test -d .tmp/postgres/data || initdb --pgdata .tmp/postgres/data --username whetstone --auth trust --encoding UTF8 > /dev/null
+      - mkdir -p .tmp/postgres/sock
+      - >-
+        pg_ctl --pgdata .tmp/postgres/data --log .tmp/postgres/log --wait -o "-c listen_addresses= -c unix_socket_directories={{.ROOT_DIR}}/.tmp/postgres/sock" start
+      - >-
+        psql --host {{.ROOT_DIR}}/.tmp/postgres/sock --username whetstone --dbname postgres --tuples-only --command "select 1 from pg_database where datname = 'whetstone'" | grep -q 1 || createdb --host {{.ROOT_DIR}}/.tmp/postgres/sock --username whetstone whetstone
+  stop-database:
+    desc: Stop the local Postgres. The results stay in .tmp/postgres.
+    cmds:
+      - pg_ctl --pgdata .tmp/postgres/data --wait stop
+  start-server:
+    desc: Start the server and run it from source, against the local Postgres. It serves the page that was last built.
+    env:
+      WHETSTONE_DATABASE_URL: postgresql://whetstone@/whetstone?host={{.ROOT_DIR}}/.tmp/postgres/sock
+    cmds:
+      - cd backend && go run ./cmd/whetstone-server
+  start-frontend:
+    desc: Start the page with live reload. It sends API calls to the server on 127.0.0.1:8080.
+    cmds:
+      - bun run --cwd frontend dev
+  serve:
+    desc: Build the page and the binary, then run it as in production, against the local Postgres.
+    deps: [build]
+    env:
+      WHETSTONE_DATABASE_URL: postgresql://whetstone@/whetstone?host={{.ROOT_DIR}}/.tmp/postgres/sock
+    cmds:
+      - bin/whetstone-server
+  fmt:
+    desc: Format every file.
+    cmds:
+      - hk fix --all
+  check:
+    desc: Check formatting, lint and types. CI and pre-commit call it.
+    cmds:
+      - hk check --all
+  test:
+    desc: Run the tests. They need no model.
+    cmds:
+      - cd backend && go test ./...
+      - cd cli && go test ./...
+  scan:
+    desc: Run the vulnerability scanners.
+    cmds:
+      - osv-scanner scan source --lockfile backend/go.mod --lockfile cli/go.mod --lockfile frontend/bun.lock --config .config/osv-scanner.toml
+      - gitleaks git --no-banner
+      - semgrep scan --config p/golang --config p/typescript --metrics off --error --quiet --exclude .tmp

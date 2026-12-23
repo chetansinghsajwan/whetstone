@@ -1,0 +1,7 @@
+# The server's Go code for api/openapi.yaml. Run `task generate`.
+package: api
+output: backend/internal/api/api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true

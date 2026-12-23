@@ -1,0 +1,4 @@
+# repeated_keys wants `programs = { a.enable = ..; b.enable = ..; }`, but dotted paths on separate
+# lines read and grep better.
+disabled = ["repeated_keys"]
+ignore = [".tmp", "result"]

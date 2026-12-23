@@ -1,0 +1,6 @@
+# The CLI's Go client for api/openapi.yaml. Run `task generate`.
+package: api
+output: cli/internal/api/api.gen.go
+generate:
+  models: true
+  client: true

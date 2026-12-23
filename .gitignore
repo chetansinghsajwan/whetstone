@@ -1,0 +1,30 @@
+# Temp files
+.tmp
+
+# Build output
+/bin/
+/whetstone
+*.test
+*.out
+
+# Nix
+result
+result-*
+
+# Direnv
+.direnv/
+.envrc.local
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Tool caches
+.rumdl_cache/
+
+# Frontend
+node_modules/
+/backend/internal/web/dist/*
+!/backend/internal/web/dist/.gitkeep
