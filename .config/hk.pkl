@@ -27,13 +27,13 @@ local formatters = new Mapping<String, Config.Step> {
     }
     // golangci-lint fmt runs gofumpt and goimports, as set in .config/golangci.yml. It works on the module.
     ["golangci_fmt_backend"] = new Config.Step {
-        glob = "backend/**/*.go"
+        glob = "**/*.go"
         dir = "backend"
         check = "golangci-lint fmt --config ../.config/golangci.yml --diff"
         fix = "golangci-lint fmt --config ../.config/golangci.yml"
     }
     ["golangci_fmt_cli"] = new Config.Step {
-        glob = "cli/**/*.go"
+        glob = "**/*.go"
         dir = "cli"
         check = "golangci-lint fmt --config ../.config/golangci.yml --diff"
         fix = "golangci-lint fmt --config ../.config/golangci.yml"
@@ -76,12 +76,12 @@ local linters = new Mapping<String, Config.Step> {
     ["deadnix"] = (Builtins.deadnix) { fix = null }
     // golangci-lint checks a whole module, not a file list, so each Go module has its own step.
     ["golangci_lint_backend"] = new Config.Step {
-        glob = "backend/**/*.go"
+        glob = "**/*.go"
         dir = "backend"
         check = "golangci-lint run --config ../.config/golangci.yml"
     }
     ["golangci_lint_cli"] = new Config.Step {
-        glob = "cli/**/*.go"
+        glob = "**/*.go"
         dir = "cli"
         check = "golangci-lint run --config ../.config/golangci.yml"
     }
