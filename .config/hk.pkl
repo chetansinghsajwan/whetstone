@@ -74,16 +74,17 @@ local linters = new Mapping<String, Config.Step> {
         check = "statix check --config .config/statix.toml ."
     }
     ["deadnix"] = (Builtins.deadnix) { fix = null }
-    // golangci-lint checks a whole module, not a file list, so each Go module has its own step.
+    // golangci-lint checks a whole module, not a file list, so each Go module has its own step. hk runs
+    // the two at once, and golangci-lint refuses that unless it is told to allow parallel runners.
     ["golangci_lint_backend"] = new Config.Step {
         glob = "**/*.go"
         dir = "backend"
-        check = "golangci-lint run --config ../.config/golangci.yml"
+        check = "golangci-lint run --allow-parallel-runners --config ../.config/golangci.yml"
     }
     ["golangci_lint_cli"] = new Config.Step {
         glob = "**/*.go"
         dir = "cli"
-        check = "golangci-lint run --config ../.config/golangci.yml"
+        check = "golangci-lint run --allow-parallel-runners --config ../.config/golangci.yml"
     }
     // svelte-check type-checks the whole frontend, Svelte files included, not a file list.
     ["svelte_check"] = new Config.Step {
