@@ -4,8 +4,9 @@ Tests for agent skills and agents. whetstone runs a real agent against a skill, 
 agent did, and records every result so you can see whether an edit made the skill sharper or
 duller.
 
-**Status:** slice 1 of the build. The path from the CLI to the page works end to end, with a stub in
-place of the agent. The design comes from the Python framework in the
+**Status:** slice 2 of the build. `whetstone run` runs the cases of a skills repo against a real agent
+(the Claude Code CLI), checks the work, and uploads the run, tokens and cost included. Repeated runs, the
+compare view, the size check and login are still to come. The design comes from the Python framework in the
 [agents](https://github.com/chetansinghsajwan/agents) repo, which whetstone replaces.
 
 ## How it fits together
@@ -44,7 +45,8 @@ nix develop
 task setup
 task start-database                  # the local Postgres, in .tmp/postgres
 task serve                           # builds the page and both binaries, then runs whetstone-server on 127.0.0.1:8080
-bin/whetstone run                    # in another terminal: a stub run, uploaded to the server
+bin/whetstone run --repo ~/agents --skill writing-commit-messages   # in another terminal: a real run (it costs tokens), uploaded to the server
+bin/whetstone run --repo ~/agents --dry-run                         # builds the workspaces and checks the cases, at no cost
 task test                            # no model calls
 task check                           # format and lint
 ```

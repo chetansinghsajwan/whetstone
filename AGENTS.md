@@ -27,9 +27,14 @@ tests, and its binary holds no runner code. The two meet only at the HTTP API, w
   - `internal/apitest/` — sample API values for the tests.
   - `migrations/` — goose migrations of the database.
 - `cli/` — the CLI, a Go module (`github.com/chetansinghsajwan/whetstone/cli`):
-  - `cmd/whetstone/` — the command and its subcommands, `run` and `push`.
+  - `cmd/whetstone/` — the command (cobra) and its subcommands, `run`, `push` and `version`.
   - `internal/api/` — the client of the API, generated.
-  - `internal/runner/` — produces runs. Only a stub so far.
+  - `internal/testcase/` — reads the TOML case files (`skills/<name>/tests/cases/*.toml`).
+  - `internal/workspace/`, `internal/skill/` — build the folder an agent works in; install and hash a skill.
+  - `internal/agent/` — runs the Claude Code CLI headless and reads its stream-json events.
+  - `internal/check/`, `internal/judge/` — the assertions, and the model that grades a rubric.
+  - `internal/runner/` — runs the cases and produces the run. `internal/report/` prints it.
+  - `internal/git/`, `internal/rate/` — the commit of the tested repo, and the USD to INR rate.
   - `internal/outbox/`, `internal/push/` — runs saved to disk, and their upload.
 - `frontend/` — the Svelte page (Vite, Bun). It builds into `backend/internal/web/dist`.
 - `api/openapi.yaml` — the API definition, the source of truth for the Go and TypeScript types.
