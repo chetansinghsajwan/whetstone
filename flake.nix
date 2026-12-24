@@ -18,6 +18,19 @@
         systems = ["x86_64-linux" "aarch64-darwin"];
         forEachSystem = nixpkgs.lib.genAttrs systems;
     in {
+        # The CLI, for repos that run their tests with it (`inputs.whetstone.packages.<system>.default`).
+        packages = forEachSystem (
+            system: {
+                default = nixpkgs.legacyPackages.${system}.buildGoModule {
+                    pname = "whetstone";
+                    version = "0.1.0";
+                    src = ./cli;
+                    vendorHash = "sha256-sDh1v2UjReFgOE4fsC4znrt4bLiBs9v6JK92wuRFC48=";
+                    subPackages = ["cmd/whetstone"];
+                };
+            }
+        );
+
         # `nix develop` gives every tool that `task` and the git hooks call.
         devShells = forEachSystem (
             system: let
