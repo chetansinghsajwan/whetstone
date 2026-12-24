@@ -1,0 +1,23 @@
+{
+  "name": "whetstone-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "rm -rf ../backend/internal/web/dist/assets && vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "openapi-typescript": "^7.13.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "5",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  }
+}
