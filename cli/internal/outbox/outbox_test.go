@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetansinghsajwan/whetstone/cli/internal/apitest"
 	"github.com/chetansinghsajwan/whetstone/cli/internal/outbox"
-	"github.com/chetansinghsajwan/whetstone/cli/internal/runner"
 )
 
 func TestSaveListLoadRemove(t *testing.T) {
 	box := outbox.Outbox{Dir: filepath.Join(t.TempDir(), "outbox")}
-	run := runner.Stub(time.Now())
+	run := apitest.Run(time.Now())
 
 	path, err := box.Save(run)
 	if err != nil {
@@ -37,7 +37,7 @@ func TestSaveListLoadRemove(t *testing.T) {
 func TestSaveLeavesNoTemporaryFile(t *testing.T) {
 	box := outbox.Outbox{Dir: t.TempDir()}
 
-	if _, err := box.Save(runner.Stub(time.Now())); err != nil {
+	if _, err := box.Save(apitest.Run(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 

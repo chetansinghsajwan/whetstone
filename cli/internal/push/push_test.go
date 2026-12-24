@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chetansinghsajwan/whetstone/cli/internal/apitest"
 	"github.com/chetansinghsajwan/whetstone/cli/internal/outbox"
 	"github.com/chetansinghsajwan/whetstone/cli/internal/push"
-	"github.com/chetansinghsajwan/whetstone/cli/internal/runner"
 )
 
 func serverAnswering(status int) *httptest.Server {
@@ -21,7 +21,7 @@ func serverAnswering(status int) *httptest.Server {
 func boxWithARun(t *testing.T) outbox.Outbox {
 	t.Helper()
 	box := outbox.Outbox{Dir: t.TempDir()}
-	if _, err := box.Save(runner.Stub(time.Now())); err != nil {
+	if _, err := box.Save(apitest.Run(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 	return box

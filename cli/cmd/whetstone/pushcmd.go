@@ -1,33 +1,55 @@
 package main
 
 import (
-	"context"
-	"flag"
 	"fmt"
-	"io"
 
+	"github.com/spf13/cobra"
+
+	"github.com/chetansinghsajwan/whetstone/cli/internal/outbox"
 	"github.com/chetansinghsajwan/whetstone/cli/internal/push"
 )
 
-// pushCommand uploads every saved run to the server.
-func pushCommand(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("whetstone push", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	outboxDir := flags.String("outbox", "", "the folder of runs that are not uploaded yet (default: the state directory)")
-	serverURL := flags.String("server", envOr("WHETSTONE_SERVER", defaultServer), "the server to upload to")
-	if err := flags.Parse(args); err != nil {
-		return 2
+// uploadFlags are the flags of the commands that upload runs.
+type uploadFlags struct {
+	outbox string
+	server string
+}
+
+func (f *uploadFlags) add(cmd *cobra.Command) {
+	cmd.Flags().StringVar(&f.outbox, "outbox", "", "the folder for runs that are not uploaded yet (default: the state directory)")
+	cmd.Flags().StringVar(&f.server, "server", envOr("WHETSTONE_SERVER", defaultServer), "the server to upload to")
+}
+
+func newPushCmd() *cobra.Command {
+	var flags uploadFlags
+	cmd := &cobra.Command{
+		Use:   "push",
+		Short: "Upload the saved runs to the server",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			box, err := openOutbox(flags.outbox)
+			if err != nil {
+				return usageError("%v", err)
+			}
+			result, err := push.Run(cmd.Context(), box, flags.server)
+			if err != nil {
+				return failure("%v", err)
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "uploaded %d, already stored %d\n", result.Uploaded, result.Known)
+			return nil
+		},
 	}
-	box, err := openOutbox(*outboxDir)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "whetstone:", err)
-		return 2
+	flags.add(cmd)
+	return cmd
+}
+
+// openOutbox returns the outbox in dir, or the default one when dir is empty.
+func openOutbox(dir string) (outbox.Outbox, error) {
+	if dir == "" {
+		var err error
+		if dir, err = outbox.DefaultDir(); err != nil {
+			return outbox.Outbox{}, fmt.Errorf("find the outbox: %w", err)
+		}
 	}
-	result, err := push.Run(context.Background(), box, *serverURL)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "whetstone:", err)
-		return 1
-	}
-	_, _ = fmt.Fprintf(stdout, "uploaded %d, already stored %d\n", result.Uploaded, result.Known)
-	return 0
+	return outbox.Outbox{Dir: dir}, nil
 }
