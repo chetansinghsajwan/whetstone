@@ -57,6 +57,8 @@ tasks:
     desc: Start the server and run it from source, against the local Postgres. It serves the page that was last built.
     env:
       WHETSTONE_DATABASE_URL: postgresql://whetstone@/whetstone?host={{.ROOT_DIR}}/.tmp/postgres/sock
+      # A fixed token for local use only. It guards nothing real: the cloud server gets its own secret.
+      WHETSTONE_TOKEN: dev-token-local-only
     cmds:
       - cd backend && go run ./cmd/whetstone-server
   start-frontend:
@@ -68,6 +70,8 @@ tasks:
     deps: [build]
     env:
       WHETSTONE_DATABASE_URL: postgresql://whetstone@/whetstone?host={{.ROOT_DIR}}/.tmp/postgres/sock
+      # A fixed token for local use only. It guards nothing real: the cloud server gets its own secret.
+      WHETSTONE_TOKEN: dev-token-local-only
     cmds:
       - bin/whetstone-server
   fmt:
@@ -83,6 +87,7 @@ tasks:
     cmds:
       - cd backend && go test ./...
       - cd cli && go test ./...
+      - bun run --cwd frontend test
   scan:
     desc: Run the vulnerability scanners.
     cmds:

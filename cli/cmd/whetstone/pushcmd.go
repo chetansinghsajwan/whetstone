@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/spf13/cobra"
 
@@ -31,7 +32,7 @@ func newPushCmd() *cobra.Command {
 			if err != nil {
 				return usageError("%v", err)
 			}
-			result, err := push.Run(cmd.Context(), box, flags.server)
+			result, err := push.Run(cmd.Context(), box, flags.server, os.Getenv("WHETSTONE_TOKEN"))
 			if err != nil {
 				return failure("%v", err)
 			}

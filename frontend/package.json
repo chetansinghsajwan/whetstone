@@ -6,16 +6,22 @@
   "scripts": {
     "dev": "vite",
     "build": "rm -rf ../backend/internal/web/dist/assets && vite build",
+    "test": "vitest run",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "@testing-library/user-event": "^14.6.15",
+    "jsdom": "^31.3.0",
     "openapi-typescript": "^7.13.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "5",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"

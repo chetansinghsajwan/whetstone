@@ -45,6 +45,7 @@ nix develop
 task setup
 task start-database                  # the local Postgres, in .tmp/postgres
 task serve                           # builds the page and both binaries, then runs whetstone-server on 127.0.0.1:8080
+export WHETSTONE_TOKEN=dev-token-local-only                        # the fixed token `task serve` and `task start-server` use
 bin/whetstone run --repo ~/agents --skill writing-commit-messages   # in another terminal: a real run (it costs tokens), uploaded to the server
 bin/whetstone run --repo ~/agents --dry-run                         # builds the workspaces and checks the cases, at no cost
 task test                            # no model calls
@@ -55,6 +56,8 @@ Run the tools through `task`. Their config files are in `.config/`, and the task
 path, so a tool run by hand from the shell will not find its config.
 
 For work on the page, run `task start-server` and `task start-frontend` side by side. The server
-listens on `WHETSTONE_ADDR` (default `127.0.0.1:8080`) and needs `WHETSTONE_DATABASE_URL`. The CLI
-uploads to `WHETSTONE_SERVER` (default `http://127.0.0.1:8080`). There is no login yet, so keep the
-server on localhost.
+listens on `WHETSTONE_ADDR` (default `127.0.0.1:8080`) and needs `WHETSTONE_DATABASE_URL` and
+`WHETSTONE_TOKEN` (at least 16 characters). The CLI uploads to `WHETSTONE_SERVER` (default
+`http://127.0.0.1:8080`) and sends its own `WHETSTONE_TOKEN`. Every `/api/v1` route needs that token
+as a bearer token, and the page asks for it once. One token gives full read and write access, so
+give a deployed server its own secret, never the dev token.

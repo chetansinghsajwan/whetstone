@@ -38,16 +38,19 @@ func (m *memoryStore) ListRuns(_ context.Context) ([]api.RunSummary, error) {
 	return summaries, nil
 }
 
+const testToken = "test-token-0123456789"
+
 func newServer() (http.Handler, *memoryStore) {
 	store := &memoryStore{runs: map[uuid.UUID]api.Run{}}
 	assets := fstest.MapFS{"index.html": {Data: []byte("<h1>page</h1>")}}
-	return server.New(store, assets), store
+	return server.New(store, assets, testToken), store
 }
 
 func post(handler http.Handler, run api.Run) *httptest.ResponseRecorder {
 	body, _ := json.Marshal(run)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/runs", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+testToken)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	return recorder
@@ -82,7 +85,9 @@ func TestListingReturnsTheRuns(t *testing.T) {
 	post(handler, apitest.Run(time.Now()))
 
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/runs", http.NoBody))
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/runs", http.NoBody)
+	request.Header.Set("Authorization", "Bearer "+testToken)
+	handler.ServeHTTP(recorder, request)
 
 	var summaries []api.RunSummary
 	if err := json.Unmarshal(recorder.Body.Bytes(), &summaries); err != nil || len(summaries) != 1 {
@@ -98,5 +103,34 @@ func TestThePageIsServedAtTheRoot(t *testing.T) {
 
 	if recorder.Code != http.StatusOK || recorder.Body.String() != "<h1>page</h1>" {
 		t.Fatalf("code = %d, body = %q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestTheAPIRejectsAMissingOrWrongToken(t *testing.T) {
+	handler, store := newServer()
+
+	for name, header := range map[string]string{
+		"missing":   "",
+		"wrong":     "Bearer nope",
+		"no scheme": testToken,
+		"basic":     "Basic " + testToken,
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/runs", http.NoBody)
+		if header != "" {
+			request.Header.Set("Authorization", header)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+
+		if recorder.Code != http.StatusUnauthorized || recorder.Header().Get("WWW-Authenticate") != "Bearer" {
+			t.Errorf("%s: code = %d, want 401 with WWW-Authenticate", name, recorder.Code)
+		}
+	}
+
+	body, _ := json.Marshal(apitest.Run(time.Now()))
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/runs", bytes.NewReader(body)))
+	if recorder.Code != http.StatusUnauthorized || len(store.runs) != 0 {
+		t.Fatalf("post without a token: code = %d, stored = %d, want 401, 0", recorder.Code, len(store.runs))
 	}
 }

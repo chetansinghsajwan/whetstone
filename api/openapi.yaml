@@ -5,6 +5,8 @@ info:
   description: Stores the results of skill and agent test runs and serves them to the page.
 servers:
   - url: /api/v1
+security:
+  - bearerAuth: []
 paths:
   /runs:
     get:
@@ -19,6 +21,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RunSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: createRun
       summary: Store a run with its case runs. Storing a run that already exists changes nothing.
@@ -39,7 +43,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: The token the server was started with, in WHETSTONE_TOKEN.
+  responses:
+    Unauthorized:
+      description: The token is missing or wrong.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
     Problem:
       type: object

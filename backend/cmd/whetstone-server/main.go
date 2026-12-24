@@ -23,6 +23,9 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
+// minTokenLength is the shortest token the server accepts, so a placeholder cannot guard the API.
+const minTokenLength = 16
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -41,6 +44,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stdout, "whetstone-server", version)
 		return 0
 	}
+	// The token comes from the environment only, so it never shows in the process list.
+	token := os.Getenv("WHETSTONE_TOKEN")
+	if len(token) < minTokenLength {
+		_, _ = fmt.Fprintf(stderr, "whetstone-server: WHETSTONE_TOKEN is required and must be at least %d characters\n", minTokenLength)
+		return 2
+	}
 	if *databaseURL == "" {
 		_, _ = fmt.Fprintln(stderr, "whetstone-server: --database-url or WHETSTONE_DATABASE_URL is required")
 		return 2
@@ -58,7 +67,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           server.New(db, web.Assets()),
+		Handler:           server.New(db, web.Assets(), token),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

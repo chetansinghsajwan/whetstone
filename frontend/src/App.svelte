@@ -1,20 +1,36 @@
 <script lang="ts">
 import { client, type RunSummary } from "./client";
 import { formatCost, formatPassed } from "./format";
+import { clearToken, loadToken, saveToken } from "./token";
 
 let runs = $state<RunSummary[] | null>(null);
 let error = $state("");
+let signedIn = $state(loadToken() !== "");
+let draft = $state("");
 
 async function load() {
-  const { data, error: failure } = await client.GET("/runs");
-  if (data) {
+  error = "";
+  const { data, error: failure, response } = await client.GET("/runs");
+  if (response.status === 401) {
+    clearToken();
+    signedIn = false;
+    error = "The token was refused. Enter it again.";
+  } else if (data) {
     runs = data;
   } else {
     error = failure ? "The server refused the request." : "Could not reach the server.";
   }
 }
 
+function signIn(event: SubmitEvent) {
+  event.preventDefault();
+  saveToken(draft.trim());
+  draft = "";
+  signedIn = true;
+}
+
 $effect(() => {
+  if (!signedIn) return;
   load().catch(() => {
     error = "Could not reach the server.";
   });
@@ -25,7 +41,16 @@ $effect(() => {
   <h1>whetstone</h1>
   <h2>Runs</h2>
 
-  {#if error}
+  {#if !signedIn}
+    <form onsubmit={signIn}>
+      <label for="token">Token</label>
+      <input id="token" type="password" bind:value={draft} autocomplete="off" required />
+      <button type="submit">Sign in</button>
+    </form>
+    {#if error}
+      <p class="error">{error}</p>
+    {/if}
+  {:else if error}
     <p class="error">{error}</p>
   {:else if runs === null}
     <p class="muted">Loading</p>
@@ -75,6 +100,19 @@ $effect(() => {
     margin: 1.5rem 0 0.75rem;
     font-size: 1rem;
     color: var(--muted);
+  }
+
+  form {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  input {
+    flex: 1;
+    max-width: 24rem;
+    padding: 0.375rem 0.5rem;
+    font: inherit;
   }
 
   table {

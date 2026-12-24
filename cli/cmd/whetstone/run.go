@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -128,7 +129,7 @@ func runCases(cmd *cobra.Command, flags runFlags) error {
 	}
 	_, _ = fmt.Fprintln(stdout, "saved", path)
 	// A server that is down is not a failure: the run is safe in the outbox for `whetstone push`.
-	pushed, err := push.Run(cmd.Context(), box, flags.server)
+	pushed, err := push.Run(cmd.Context(), box, flags.server, os.Getenv("WHETSTONE_TOKEN"))
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "whetstone: not uploaded, run `whetstone push` later: %v\n", err)
 	} else {

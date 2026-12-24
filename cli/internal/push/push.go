@@ -23,15 +23,20 @@ type Result struct {
 	Known int
 }
 
-// Run uploads every run in the outbox to the server at serverURL and removes each one the server
+// Run uploads every run in the outbox to the server at serverURL, with the bearer token, and removes each one the server
 // has. It stops at the first failure and leaves that run and the rest in the outbox.
-func Run(ctx context.Context, box outbox.Outbox, serverURL string) (Result, error) {
+func Run(ctx context.Context, box outbox.Outbox, serverURL, token string) (Result, error) {
 	var result Result
 	paths, err := box.List()
 	if err != nil {
 		return result, err
 	}
-	client, err := api.NewClientWithResponses(serverURL+"/api/v1", api.WithHTTPClient(&http.Client{Timeout: requestTimeout}))
+	client, err := api.NewClientWithResponses(serverURL+"/api/v1", api.WithHTTPClient(&http.Client{Timeout: requestTimeout}),
+		api.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+			req.Header.Set("Authorization", "Bearer "+token)
+			return nil
+		}),
+	)
 	if err != nil {
 		return result, fmt.Errorf("set up the client: %w", err)
 	}
@@ -46,6 +51,8 @@ func Run(ctx context.Context, box outbox.Outbox, serverURL string) (Result, erro
 			return result, fmt.Errorf("upload run %s: %w", run.Id, err)
 		}
 		switch response.StatusCode() {
+		case http.StatusUnauthorized:
+			return result, fmt.Errorf("upload run %s: the server refused the token, check WHETSTONE_TOKEN", run.Id)
 		case http.StatusCreated:
 			result.Uploaded++
 		case http.StatusOK:

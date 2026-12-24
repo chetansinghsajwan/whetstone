@@ -202,7 +202,17 @@ export interface components {
             detail?: string;
         };
     };
-    responses: never;
+    responses: {
+        /** @description The token is missing or wrong. */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -228,6 +238,7 @@ export interface operations {
                     "application/json": components["schemas"]["RunSummary"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     createRun: {
@@ -266,6 +277,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }
