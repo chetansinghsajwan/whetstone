@@ -39,8 +39,12 @@
                         oapi-codegen
                         goose
 
-                        # The local Postgres that holds the results (task start-database).
+                        # The local Postgres that holds the results (task start-database), and the Neon CLI (neon) for the cloud one.
                         postgresql
+                        (import ./nix/neon.nix {inherit pkgs system;})
+
+                        # The Google Cloud CLI (gcloud), to host the server.
+                        google-cloud-sdk
 
                         # The frontend: Bun installs and runs it, Biome formats and lints the TypeScript and JSON.
                         bun
